@@ -1,0 +1,36 @@
+name: Setup Prism
+description: Install the Prism compiler and the LLVM 22 clang its native backend links with
+author: Stephen Diehl
+branding:
+  icon: triangle
+  color: purple
+
+inputs:
+  version:
+    description: Prism release to install, such as 0.33.0
+    default: latest
+  llvm:
+    description: Install LLVM 22 and point PRISM_CC at its clang
+    default: "true"
+  token:
+    description: Token for the release lookup and the provenance check
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: The Prism version that was installed
+    value: ${{ steps.setup.outputs.version }}
+  path:
+    description: Absolute path of the prism binary
+    value: ${{ steps.setup.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - id: setup
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_LLVM: ${{ inputs.llvm }}
+        GITHUB_TOKEN: ${{ inputs.token }}
+      run: bash "$GITHUB_ACTION_PATH/setup.sh"

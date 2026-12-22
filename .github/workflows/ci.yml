@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm install --global dprint@0.54.0
+      - run: pipx run pre-commit run --all-files --show-diff-on-failure
+
+  test:
+    name: ${{ matrix.os }} (${{ matrix.version }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        version: [latest, 0.33.0]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - id: prism
+        uses: ./
+        with:
+          version: ${{ matrix.version }}
+      - name: Pinned version is the one installed
+        if: matrix.version != 'latest'
+        env:
+          GOT: ${{ steps.prism.outputs.version }}
+          WANT: ${{ matrix.version }}
+        run: test "$GOT" = "$WANT"
+      - name: Native build links and runs
+        run: |
+          printf 'fn main() : Unit ! {IO} = println("setup ok")\n' > smoke.pr
+          prism smoke.pr -o smoke
+          test "$(./smoke)" = "setup ok"
